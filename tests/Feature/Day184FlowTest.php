@@ -70,12 +70,21 @@ class Day184FlowTest extends TestCase
 
         $this->actingAs($user);
 
+        $today = $user->localNow()->toDateString();
+
+        Livewire::test(QuickLogModal::class)
+            ->call('openModal')
+            ->set('type', 'time')
+            ->set('newTagName', 'Woke up')
+            ->set('loggedAt', "{$today}T10:00")
+            ->call('save')
+            ->assertDispatched('log-saved');
+
         Livewire::test(QuickLogModal::class)
             ->call('openModal')
             ->set('type', 'time')
             ->set('newTagName', 'Scrolling')
-            ->set('useManualDuration', true)
-            ->set('durationMinutes', 45)
+            ->set('loggedAt', "{$today}T10:45")
             ->set('note', 'Before bed')
             ->call('save')
             ->assertDispatched('log-saved');
@@ -88,8 +97,8 @@ class Day184FlowTest extends TestCase
             ->call('save')
             ->assertDispatched('log-saved');
 
-        $this->assertEquals(2, LogEntry::where('user_id', $user->id)->count());
-        $this->assertEquals(2, Tag::where('user_id', $user->id)->count());
+        $this->assertEquals(3, LogEntry::where('user_id', $user->id)->count());
+        $this->assertEquals(3, Tag::where('user_id', $user->id)->count());
 
         $this->get(route('today'))
             ->assertOk()

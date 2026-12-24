@@ -24,10 +24,6 @@ class QuickLogModal extends Component
 
     public string $newTagName = '';
 
-    public bool $useManualDuration = false;
-
-    public ?int $durationMinutes = 30;
-
     public string $amount = '';
 
     public string $note = '';
@@ -46,8 +42,6 @@ class QuickLogModal extends Component
         $this->moneyDirection = 'spent';
         $this->selectedTagId = null;
         $this->newTagName = '';
-        $this->useManualDuration = false;
-        $this->durationMinutes = 30;
         $this->amount = '';
         $this->note = '';
 
@@ -78,8 +72,6 @@ class QuickLogModal extends Component
         $this->moneyDirection = $log->money_direction ?: 'spent';
         $this->selectedTagId = $log->tag_id;
         $this->newTagName = '';
-        $this->useManualDuration = (bool) $log->is_manual_duration;
-        $this->durationMinutes = $log->duration_minutes ?? 30;
         $this->amount = $log->amount !== null ? rtrim(rtrim((string) $log->amount, '0'), '.') : '';
         $this->note = $log->note ?? '';
         $this->loggedAt = $user->toLocal($log->logged_at)->format('Y-m-d\TH:i');
@@ -122,17 +114,6 @@ class QuickLogModal extends Component
         $this->newTagName = $name;
     }
 
-    public function toggleManualDuration(): void
-    {
-        $this->useManualDuration = ! $this->useManualDuration;
-    }
-
-    public function setDuration(int $minutes): void
-    {
-        $this->useManualDuration = true;
-        $this->durationMinutes = $minutes;
-    }
-
     public function close(): void
     {
         $this->open = false;
@@ -153,14 +134,10 @@ class QuickLogModal extends Component
         $tz = $user->tz();
 
         if ($this->type === 'time') {
-            $rules = [
+            $this->validate([
                 'loggedAt' => ['required', 'date'],
                 'note' => ['nullable', 'string', 'max:255'],
-            ];
-            if ($this->useManualDuration) {
-                $rules['durationMinutes'] = ['required', 'integer', 'min:0', 'max:1440'];
-            }
-            $this->validate($rules);
+            ]);
         } else {
             $this->validate([
                 'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
@@ -209,8 +186,8 @@ class QuickLogModal extends Component
                 user: $user,
                 tagId: $tagId,
                 loggedAtUtc: $loggedAtUtc,
-                isManual: $this->useManualDuration,
-                manualMinutes: $this->useManualDuration ? (int) $this->durationMinutes : null,
+                isManual: false,
+                manualMinutes: null,
                 note: $cleanNote,
                 editingLogId: $this->editingLogId,
             );
@@ -287,11 +264,14 @@ class QuickLogModal extends Component
             try {
                 $endUtc = Carbon::parse($this->loggedAt, $user->tz())->utc();
                 $span = $chain->previewAutoSpan($user, $endUtc, $this->editingLogId);
+                $nextLog = $chain->nextTimeLog($user, $endUtc, $this->editingLogId);
+
                 $autoPreview = [
                     'previous_name' => $span['previous']?->tag?->name,
                     'started_local' => $span['started_at'] ? $user->toLocal($span['started_at']) : null,
                     'ended_local' => $user->toLocal($endUtc),
                     'duration_minutes' => $span['duration_minutes'],
+                    'next_name' => $nextLog?->tag?->name,
                 ];
             } catch (\Throwable) {
                 $autoPreview = null;

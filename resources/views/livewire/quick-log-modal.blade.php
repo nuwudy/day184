@@ -79,67 +79,34 @@
                         @error('tag') <p class="mt-1 text-xs text-neutral-500">{{ $message }}</p> @enderror
                     </div>
 
-                    {{-- Time: Auto-Detected Chain Preview + Optional Manual Override --}}
+                    {{-- Time: Pure Auto-Detected Chain Preview --}}
                     @if($type === 'time')
-                        <div class="rounded-2xl border border-neutral-200/80 bg-neutral-50/80 p-3 dark:border-neutral-800 dark:bg-neutral-900/60">
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="min-w-0">
-                                    @if(! $useManualDuration)
-                                        @if($autoPreview && $autoPreview['started_local'] && $autoPreview['duration_minutes'] > 0)
-                                            <p class="text-xs font-medium text-neutral-900 dark:text-neutral-100">
-                                                {{ $autoPreview['started_local']->format('g:i A') }} &rarr; {{ $autoPreview['ended_local']->format('g:i A') }}
-                                                <span class="ml-1 rounded-full bg-neutral-900 px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-neutral-100 dark:text-neutral-900">
-                                                    {{ \App\Models\User::formatDuration($autoPreview['duration_minutes']) }}
-                                                </span>
-                                            </p>
-                                            <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-neutral-400">
-                                                Auto-detected since {{ $autoPreview['previous_name'] ?? 'previous entry' }}
-                                            </p>
-                                        @else
-                                            <p class="text-xs font-medium text-neutral-900 dark:text-neutral-100">
-                                                Chain anchor · {{ $autoPreview ? $autoPreview['ended_local']->format('g:i A') : 'Now' }}
-                                            </p>
-                                            <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-                                                Next activity will auto-measure from this time.
-                                            </p>
-                                        @endif
-                                    @else
-                                        <p class="text-xs font-medium text-neutral-900 dark:text-neutral-100">
-                                            Manual duration override
-                                        </p>
+                        <div class="rounded-2xl border border-neutral-200/80 bg-neutral-50/80 px-3.5 py-3 dark:border-neutral-800 dark:bg-neutral-900/60">
+                            @if($autoPreview && $autoPreview['started_local'] && $autoPreview['duration_minutes'] > 0)
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-xs font-medium tabular-nums text-neutral-900 dark:text-neutral-100">
+                                        {{ $autoPreview['started_local']->format('g:i A') }} &rarr; {{ $autoPreview['ended_local']->format('g:i A') }}
+                                    </p>
+                                    <span class="rounded-full bg-neutral-900 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-white dark:bg-neutral-100 dark:text-neutral-900">
+                                        {{ \App\Models\User::formatDuration($autoPreview['duration_minutes']) }}
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                                    Since {{ $autoPreview['previous_name'] ?? 'previous entry' }}
+                                    @if($autoPreview['next_name'])
+                                        · adjusts <span class="font-medium text-neutral-700 dark:text-neutral-300">{{ $autoPreview['next_name'] }}</span>
                                     @endif
-                                </div>
-
-                                <button type="button"
-                                        wire:click="toggleManualDuration"
-                                        class="shrink-0 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-600 transition hover:border-neutral-900 hover:text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-neutral-200">
-                                    {{ $useManualDuration ? 'Use auto' : 'Manual' }}
-                                </button>
-                            </div>
-
-                            @if($useManualDuration)
-                                <div class="mt-3 space-y-2">
-                                    <div class="flex items-center gap-1.5">
-                                        @foreach([0 => '0m', 15 => '15m', 30 => '30m', 60 => '1h', 120 => '2h'] as $mins => $label)
-                                            <button type="button"
-                                                    wire:click="setDuration({{ $mins }})"
-                                                    class="flex-1 rounded-lg border py-1.5 text-xs font-medium transition {{ (int) $durationMinutes === $mins ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900' : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400' }}">
-                                                {{ $label }}
-                                            </button>
-                                        @endforeach
-                                    </div>
-                                    <div class="relative">
-                                        <input type="number"
-                                               wire:model="durationMinutes"
-                                               min="0"
-                                               max="1440"
-                                               inputmode="numeric"
-                                               placeholder="Minutes"
-                                               class="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2 pr-16 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:focus:border-neutral-100">
-                                        <span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400">mins</span>
-                                    </div>
-                                    @error('durationMinutes') <p class="mt-1 text-xs text-neutral-500">{{ $message }}</p> @enderror
-                                </div>
+                                </p>
+                            @else
+                                <p class="text-xs font-medium text-neutral-900 dark:text-neutral-100">
+                                    Chain start · {{ $autoPreview ? $autoPreview['ended_local']->format('g:i A') : 'Now' }}
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                                    Next activity will auto-measure from this time.
+                                    @if($autoPreview && $autoPreview['next_name'])
+                                        Adjusts <span class="font-medium text-neutral-700 dark:text-neutral-300">{{ $autoPreview['next_name'] }}</span>.
+                                    @endif
+                                </p>
                             @endif
                         </div>
                     @else
