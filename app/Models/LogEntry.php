@@ -17,17 +17,22 @@ class LogEntry extends Model
         'tag_id',
         'type',
         'duration_minutes',
+        'is_manual_duration',
         'amount',
+        'money_direction',
         'note',
         'logged_at',
+        'started_at',
     ];
 
     protected function casts(): array
     {
         return [
             'duration_minutes' => 'integer',
+            'is_manual_duration' => 'boolean',
             'amount' => 'decimal:2',
             'logged_at' => 'datetime',
+            'started_at' => 'datetime',
         ];
     }
 

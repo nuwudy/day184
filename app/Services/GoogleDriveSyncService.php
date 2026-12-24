@@ -162,6 +162,7 @@ class GoogleDriveSyncService
             'profile' => [
                 'name' => $user->name,
                 'currency_symbol' => $user->currency_symbol,
+                'timezone' => $user->timezone,
                 'cycle_start_date' => $user->cycle_start_date?->toDateString(),
                 'onboarding_completed_at' => $user->onboarding_completed_at?->toIso8601String(),
             ],
@@ -176,9 +177,12 @@ class GoogleDriveSyncService
                 'tag_id' => $l->tag_id,
                 'type' => $l->type,
                 'duration_minutes' => $l->duration_minutes,
+                'is_manual_duration' => (bool) $l->is_manual_duration,
                 'amount' => $l->amount !== null ? (float) $l->amount : null,
+                'money_direction' => $l->money_direction,
                 'note' => $l->note,
                 'logged_at' => $l->logged_at->toIso8601String(),
+                'started_at' => $l->started_at?->toIso8601String(),
             ])->values()->all(),
             'habits' => $user->habits()->orderBy('id')->get()->map(fn (Habit $h) => [
                 'id' => $h->id,
@@ -272,6 +276,7 @@ class GoogleDriveSyncService
             $user->update([
                 'name' => $profile['name'] ?? $user->name ?? '',
                 'currency_symbol' => ($profile['currency_symbol'] ?? null) ?: ($user->currency_symbol ?: '₹'),
+                'timezone' => $profile['timezone'] ?? $user->timezone,
                 'cycle_start_date' => $profile['cycle_start_date'] ?? $user->cycle_start_date ?? now()->toDateString(),
                 'onboarding_completed_at' => isset($profile['onboarding_completed_at'])
                     ? Carbon::parse($profile['onboarding_completed_at'])
@@ -302,9 +307,12 @@ class GoogleDriveSyncService
                     'tag_id' => $mappedTagId,
                     'type' => $l['type'],
                     'duration_minutes' => $l['duration_minutes'] ?? null,
+                    'is_manual_duration' => (bool) ($l['is_manual_duration'] ?? false),
                     'amount' => $l['amount'] ?? null,
+                    'money_direction' => $l['money_direction'] ?? ($l['type'] === 'money' ? 'spent' : null),
                     'note' => $l['note'] ?? null,
                     'logged_at' => Carbon::parse($l['logged_at']),
+                    'started_at' => isset($l['started_at']) ? Carbon::parse($l['started_at']) : null,
                 ]);
                 $logsCount++;
             }

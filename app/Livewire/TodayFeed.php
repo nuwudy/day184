@@ -7,6 +7,7 @@ use App\Models\Habit;
 use App\Models\HabitCheckin;
 use App\Models\LogEntry;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -129,16 +130,43 @@ class TodayFeed extends Component
         $isYesterday = $date->equalTo($effectiveToday->copy()->subDay());
         $selectedDayNumber = $user->dayNumberForDate($date);
 
+        [$dayStartUtc, $dayEndUtc] = $user->localDayRangeUtc($this->selectedDate);
+
         $logs = LogEntry::query()
             ->with('tag')
             ->where('user_id', $user->id)
-            ->whereDate('logged_at', $this->selectedDate)
+            ->whereBetween('logged_at', [$dayStartUtc, $dayEndUtc])
             ->orderBy('logged_at', 'desc')
             ->orderBy('id', 'desc')
             ->get();
 
-        $totalMinutes = (int) $logs->where('type', 'time')->sum('duration_minutes');
-        $totalMoney = (float) $logs->where('type', 'money')->sum('amount');
+        $timeLogs = $logs->where('type', 'time');
+        $moneyLogs = $logs->where('type', 'money');
+
+        $totalMinutes = (int) $timeLogs->sum('duration_minutes');
+        $totalSpent = (float) $moneyLogs->filter(fn ($l) => ($l->money_direction ?? 'spent') === 'spent')->sum('amount');
+        $totalEarned = (float) $moneyLogs->where('money_direction', 'earned')->sum('amount');
+        $netMoney = $totalEarned - $totalSpent;
+
+        $timeStrip = $timeLogs
+            ->filter(fn ($l) => (int) $l->duration_minutes > 0)
+            ->groupBy('tag_id')
+            ->map(fn (Collection $items) => [
+                'name' => $items->first()->tag?->name ?? 'Untagged',
+                'minutes' => (int) $items->sum('duration_minutes'),
+            ])
+            ->sortByDesc('minutes')
+            ->values();
+
+        $moneyStrip = $moneyLogs
+            ->groupBy(fn ($l) => ($l->money_direction ?? 'spent').'-'.$l->tag_id)
+            ->map(fn (Collection $items) => [
+                'name' => $items->first()->tag?->name ?? 'Untagged',
+                'direction' => $items->first()->money_direction ?? 'spent',
+                'amount' => (float) $items->sum('amount'),
+            ])
+            ->sortByDesc('amount')
+            ->values();
 
         $phase = $user->currentPhase();
         $habits = $phase >= 3
@@ -171,7 +199,11 @@ class TodayFeed extends Component
             'selectedDayNumber' => $selectedDayNumber,
             'logs' => $logs,
             'totalMinutes' => $totalMinutes,
-            'totalMoney' => $totalMoney,
+            'totalSpent' => $totalSpent,
+            'totalEarned' => $totalEarned,
+            'netMoney' => $netMoney,
+            'timeStrip' => $timeStrip,
+            'moneyStrip' => $moneyStrip,
             'phase' => $phase,
             'habits' => $habits,
             'checkinsByHabit' => $checkinsByHabit,

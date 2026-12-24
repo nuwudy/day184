@@ -19,6 +19,7 @@ class User extends Authenticatable
         'email',
         'password',
         'currency_symbol',
+        'timezone',
         'cycle_start_date',
         'simulated_day',
         'google_drive_token',
@@ -83,9 +84,32 @@ class User extends Authenticatable
         return $this->onboarding_completed_at === null;
     }
 
+    public function tz(): string
+    {
+        return $this->timezone ?: config('app.timezone', 'UTC');
+    }
+
+    public function localNow(): Carbon
+    {
+        return now($this->tz());
+    }
+
+    public function toLocal(Carbon $dt): Carbon
+    {
+        return $dt->copy()->setTimezone($this->tz());
+    }
+
+    public function localDayRangeUtc(string $localDate): array
+    {
+        $startLocal = Carbon::parse($localDate, $this->tz())->startOfDay();
+        $endLocal = $startLocal->copy()->endOfDay();
+
+        return [$startLocal->utc(), $endLocal->utc()];
+    }
+
     public function cycleStartDate(): Carbon
     {
-        return ($this->cycle_start_date ?? now())->copy()->startOfDay();
+        return ($this->cycle_start_date ?? $this->localNow())->copy()->startOfDay();
     }
 
     public function currentDay(): int
@@ -98,7 +122,7 @@ class User extends Authenticatable
             return 1;
         }
 
-        $diff = (int) $this->cycle_start_date->copy()->startOfDay()->diffInDays(now()->startOfDay(), false) + 1;
+        $diff = (int) $this->cycle_start_date->copy()->startOfDay()->diffInDays($this->localNow()->startOfDay(), false) + 1;
 
         return max(1, min(184, $diff));
     }
@@ -109,7 +133,7 @@ class User extends Authenticatable
             return $this->cycleStartDate()->addDays($this->currentDay() - 1);
         }
 
-        return now()->startOfDay();
+        return $this->localNow()->startOfDay();
     }
 
     public function dateForDay(int $dayNumber): Carbon

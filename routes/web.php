@@ -31,6 +31,14 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/settings/export-json', [GoogleDriveController::class, 'downloadJson'])
         ->name('settings.export-json');
+    Route::post('/settings/timezone', function (\Illuminate\Http\Request $request) {
+        $tz = $request->string('timezone')->toString();
+        if (in_array($tz, timezone_identifiers_list(), true)) {
+            $request->user()->update(['timezone' => $tz]);
+        }
+
+        return response()->json(['ok' => true]);
+    })->name('settings.timezone');
     Route::get('/settings/google-drive/connect', [GoogleDriveController::class, 'connect'])
         ->name('google-drive.connect');
     Route::get('/settings/google-drive/callback', [GoogleDriveController::class, 'callback'])

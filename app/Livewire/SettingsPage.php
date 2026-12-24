@@ -18,10 +18,12 @@ class SettingsPage extends Component
 
     public string $currencySymbol = '₹';
 
+    public string $timezone = 'Asia/Kolkata';
+
     public string $cycleStartDate = '';
 
     // Tags
-    public string $tagTab = 'time'; // time | money
+    public string $tagTab = 'time'; // time | money | income
 
     public string $newTagName = '';
 
@@ -56,6 +58,7 @@ class SettingsPage extends Component
 
         $this->name = $user->name;
         $this->currencySymbol = $user->currency_symbol ?: '₹';
+        $this->timezone = $user->tz();
         $this->cycleStartDate = $user->cycleStartDate()->toDateString();
         $this->autoSyncEnabled = (bool) $user->auto_sync_enabled;
         $this->customSimDay = $user->simulated_day !== null ? (string) $user->simulated_day : '';
@@ -69,12 +72,14 @@ class SettingsPage extends Component
         $this->validate([
             'name' => ['required', 'string', 'max:80'],
             'currencySymbol' => ['required', 'string', 'max:5'],
+            'timezone' => ['required', 'timezone'],
             'cycleStartDate' => ['required', 'date'],
         ]);
 
         Auth::user()->update([
             'name' => trim($this->name),
             'currency_symbol' => trim($this->currencySymbol) ?: '₹',
+            'timezone' => $this->timezone,
             'cycle_start_date' => $this->cycleStartDate,
         ]);
 

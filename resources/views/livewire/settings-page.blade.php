@@ -32,10 +32,24 @@
                 </div>
             </div>
 
-            <div>
-                <label class="block text-xs text-neutral-500 dark:text-neutral-400">Day 1 Start Date</label>
-                <input type="date" wire:model="cycleStartDate"
-                       class="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:focus:border-neutral-100">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="block text-xs text-neutral-500 dark:text-neutral-400">Day 1 Start Date</label>
+                    <input type="date" wire:model="cycleStartDate"
+                           class="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:focus:border-neutral-100">
+                </div>
+                <div>
+                    <label class="block text-xs text-neutral-500 dark:text-neutral-400">Timezone</label>
+                    <select wire:model="timezone"
+                            class="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:focus:border-neutral-100">
+                        @foreach(['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'] as $tzOption)
+                            <option value="{{ $tzOption }}">{{ $tzOption }}</option>
+                        @endforeach
+                        @if(! in_array($timezone, ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'], true))
+                            <option value="{{ $timezone }}">{{ $timezone }}</option>
+                        @endif
+                    </select>
+                </div>
             </div>
 
             <div class="flex justify-end">
@@ -58,7 +72,11 @@
                 </button>
                 <button type="button" wire:click="$set('tagTab', 'money')"
                         class="rounded-full px-3 py-1 font-medium {{ $tagTab === 'money' ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'text-neutral-500' }}">
-                    Money
+                    Spent
+                </button>
+                <button type="button" wire:click="$set('tagTab', 'income')"
+                        class="rounded-full px-3 py-1 font-medium {{ $tagTab === 'income' ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'text-neutral-500' }}">
+                    Earned
                 </button>
             </div>
         </div>
@@ -90,14 +108,16 @@
                         </div>
 
                         <div class="flex items-center gap-1.5 text-[11px]">
-                            <button type="button" wire:click="setAuditStatus({{ $tag->id }}, 'essential')"
-                                    class="rounded-md border px-2 py-0.5 transition {{ $tag->audit_status === 'essential' ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900' : 'border-neutral-200 text-neutral-500 dark:border-neutral-800' }}">
-                                Essential
-                            </button>
-                            <button type="button" wire:click="setAuditStatus({{ $tag->id }}, 'unnecessary')"
-                                    class="rounded-md border px-2 py-0.5 transition {{ $tag->audit_status === 'unnecessary' ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900' : 'border-neutral-200 text-neutral-500 dark:border-neutral-800' }}">
-                                Unnecessary
-                            </button>
+                            @if($tagTab !== 'income')
+                                <button type="button" wire:click="setAuditStatus({{ $tag->id }}, 'essential')"
+                                        class="rounded-md border px-2 py-0.5 transition {{ $tag->audit_status === 'essential' ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900' : 'border-neutral-200 text-neutral-500 dark:border-neutral-800' }}">
+                                    Essential
+                                </button>
+                                <button type="button" wire:click="setAuditStatus({{ $tag->id }}, 'unnecessary')"
+                                        class="rounded-md border px-2 py-0.5 transition {{ $tag->audit_status === 'unnecessary' ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900' : 'border-neutral-200 text-neutral-500 dark:border-neutral-800' }}">
+                                    Unnecessary
+                                </button>
+                            @endif
                             <button type="button" wire:click="startRename({{ $tag->id }})" class="px-1 text-neutral-400 hover:text-neutral-900 dark:hover:text-white">
                                 Rename
                             </button>

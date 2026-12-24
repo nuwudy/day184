@@ -120,9 +120,9 @@ class MirrorTab extends Component
 
         $loggedDates = LogEntry::query()
             ->where('user_id', $user->id)
-            ->whereBetween('logged_at', [$start, $end])
+            ->whereBetween('logged_at', [$start->copy()->subDay(), $end->copy()->addDay()])
             ->get(['logged_at'])
-            ->map(fn ($l) => $l->logged_at->toDateString())
+            ->map(fn ($l) => $user->toLocal($l->logged_at)->toDateString())
             ->unique()
             ->flip();
 
@@ -217,6 +217,7 @@ class MirrorTab extends Component
             ->values();
 
         $moneyGrouped = $logs->where('type', 'money')
+            ->filter(fn ($l) => ($l->money_direction ?? 'spent') === 'spent')
             ->groupBy('tag_id')
             ->map(function (Collection $items) {
                 $tag = $items->first()->tag;
@@ -232,11 +233,29 @@ class MirrorTab extends Component
             ->sortByDesc('value')
             ->values();
 
+        $incomeGrouped = $logs->where('type', 'money')
+            ->where('money_direction', 'earned')
+            ->groupBy('tag_id')
+            ->map(function (Collection $items) {
+                $tag = $items->first()->tag;
+
+                return [
+                    'tag_id' => $tag?->id,
+                    'name' => $tag?->name ?? 'Untagged',
+                    'value' => (float) $items->sum('amount'),
+                    'count' => $items->count(),
+                ];
+            })
+            ->sortByDesc('value')
+            ->values();
+
         return [
             'time' => $timeGrouped,
             'money' => $moneyGrouped,
+            'income' => $incomeGrouped,
             'total_minutes' => (int) $timeGrouped->sum('value'),
             'total_money' => (float) $moneyGrouped->sum('value'),
+            'total_earned' => (float) $incomeGrouped->sum('value'),
             'unnecessary_minutes' => (int) $timeGrouped->where('audit_status', 'unnecessary')->sum('value'),
             'unnecessary_money' => (float) $moneyGrouped->where('audit_status', 'unnecessary')->sum('value'),
         ];
@@ -268,6 +287,7 @@ class MirrorTab extends Component
             ? Tag::query()
                 ->where('user_id', $user->id)
                 ->where('is_archived', false)
+                ->whereIn('type', ['time', 'money'])
                 ->orderBy('type')
                 ->orderBy('name')
                 ->get()

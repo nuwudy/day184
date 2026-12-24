@@ -301,17 +301,17 @@
             @endif
         </div>
 
-        {{-- Money Bars --}}
+        {{-- Money Spent Bars --}}
         <div class="rounded-2xl border border-neutral-200/80 p-4 dark:border-neutral-800">
             <div class="mb-3 flex items-baseline justify-between">
-                <span class="text-xs font-medium uppercase tracking-wider text-neutral-400">Money</span>
+                <span class="text-xs font-medium uppercase tracking-wider text-neutral-400">Money Spent</span>
                 <span class="text-xs font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">
                     {{ $user->formatMoney($breakdown['total_money']) }}
                 </span>
             </div>
 
             @if($breakdown['money']->isEmpty())
-                <p class="py-4 text-center text-xs text-neutral-400">No money logged in this window.</p>
+                <p class="py-4 text-center text-xs text-neutral-400">No spending logged in this window.</p>
             @else
                 @php $maxMoney = max(1, (float) $breakdown['money']->max('value')); @endphp
                 <div class="space-y-3">
@@ -337,6 +337,36 @@
                 </div>
             @endif
         </div>
+
+        {{-- Money Earned Bars --}}
+        @if($breakdown['total_earned'] > 0)
+            <div class="rounded-2xl border border-emerald-200/70 bg-emerald-50/30 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/15">
+                <div class="mb-3 flex items-baseline justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Money Earned</span>
+                    <span class="text-xs font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">
+                        +{{ $user->formatMoney($breakdown['total_earned']) }}
+                    </span>
+                </div>
+
+                @php $maxIncome = max(1, (float) $breakdown['income']->max('value')); @endphp
+                <div class="space-y-3">
+                    @foreach($breakdown['income'] as $item)
+                        @php $pct = round(($item['value'] / $maxIncome) * 100); @endphp
+                        <div>
+                            <div class="mb-1 flex items-center justify-between text-xs">
+                                <span class="font-medium text-neutral-800 dark:text-neutral-200">{{ $item['name'] }}</span>
+                                <span class="tabular-nums text-emerald-700 dark:text-emerald-400">
+                                    +{{ $user->formatMoney($item['value']) }}
+                                </span>
+                            </div>
+                            <div class="h-1.5 w-full overflow-hidden rounded-full bg-emerald-100 dark:bg-emerald-950">
+                                <div class="h-full rounded-full bg-emerald-700 dark:bg-emerald-400" style="width: {{ $pct }}%"></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     </section>
 
     {{-- 14-Day Pulse Check --}}

@@ -250,6 +250,27 @@
     </div>
 
     @livewireScripts
+    @auth
+        @if(! auth()->user()->timezone)
+            <script>
+                (function () {
+                    try {
+                        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                        if (tz) {
+                            fetch('{{ route('settings.timezone') }}', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                                },
+                                body: JSON.stringify({ timezone: tz }),
+                            }).catch(() => {});
+                        }
+                    } catch (e) {}
+                })();
+            </script>
+        @endif
+    @endauth
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

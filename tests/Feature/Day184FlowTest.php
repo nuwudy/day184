@@ -74,6 +74,7 @@ class Day184FlowTest extends TestCase
             ->call('openModal')
             ->set('type', 'time')
             ->set('newTagName', 'Scrolling')
+            ->set('useManualDuration', true)
             ->set('durationMinutes', 45)
             ->set('note', 'Before bed')
             ->call('save')
@@ -96,6 +97,86 @@ class Day184FlowTest extends TestCase
             ->assertSee('45m')
             ->assertSee('Tea')
             ->assertSee('₹15');
+    }
+
+    public function test_continuous_time_chain_backfill_recalculation_and_income_separation(): void
+    {
+        $user = User::factory()->create([
+            'onboarding_completed_at' => now(),
+            'cycle_start_date' => now()->toDateString(),
+            'currency_symbol' => '₹',
+            'timezone' => 'Asia/Kolkata',
+        ]);
+
+        $this->actingAs($user);
+
+        // Save timezone endpoint works
+        $this->postJson(route('settings.timezone'), ['timezone' => 'Asia/Kolkata'])
+            ->assertOk();
+
+        $today = $user->localNow()->toDateString();
+
+        // 7:00 AM Woke up (anchor = 0m)
+        Livewire::test(QuickLogModal::class)
+            ->call('openModal')
+            ->set('newTagName', 'Woke up')
+            ->set('loggedAt', "{$today}T07:00")
+            ->call('save');
+
+        // 11:00 AM Coding (auto = 4h = 240m)
+        Livewire::test(QuickLogModal::class)
+            ->call('openModal')
+            ->set('newTagName', 'Coding')
+            ->set('loggedAt', "{$today}T11:00")
+            ->call('save');
+
+        $coding = LogEntry::whereHas('tag', fn ($q) => $q->where('name', 'Coding'))->first();
+        $this->assertEquals(240, $coding->duration_minutes);
+
+        // Backfill 8:00 AM Breakfast -> Breakfast = 60m, Coding auto-adjusts to 180m (3h)!
+        Livewire::test(QuickLogModal::class)
+            ->call('openModal')
+            ->set('newTagName', 'Breakfast')
+            ->set('loggedAt', "{$today}T08:00")
+            ->call('save');
+
+        $breakfast = LogEntry::whereHas('tag', fn ($q) => $q->where('name', 'Breakfast'))->first();
+        $this->assertEquals(60, $breakfast->duration_minutes);
+        $this->assertEquals(180, $coding->fresh()->duration_minutes);
+
+        // Log Money Earned (separate income tag) & Money Spent
+        Livewire::test(QuickLogModal::class)
+            ->call('openModal')
+            ->call('setType', 'money')
+            ->call('setMoneyDirection', 'earned')
+            ->set('newTagName', 'Freelance')
+            ->set('amount', '2500')
+            ->set('loggedAt', "{$today}T12:00")
+            ->call('save');
+
+        Livewire::test(QuickLogModal::class)
+            ->call('openModal')
+            ->call('setType', 'money')
+            ->call('setMoneyDirection', 'spent')
+            ->set('newTagName', 'Tea')
+            ->set('amount', '20')
+            ->set('loggedAt', "{$today}T12:15")
+            ->call('save');
+
+        $this->assertDatabaseHas('tags', ['user_id' => $user->id, 'name' => 'Freelance', 'type' => 'income']);
+        $this->assertDatabaseHas('tags', ['user_id' => $user->id, 'name' => 'Tea', 'type' => 'money']);
+
+        $this->get(route('today'))
+            ->assertOk()
+            ->assertSee('Earned +₹2,500')
+            ->assertSee('Spent')
+            ->assertSee('Coding')
+            ->assertSee('3h');
+
+        $this->get(route('mirror'))
+            ->assertOk()
+            ->assertSee('Money Earned')
+            ->assertSee('+₹2,500');
     }
 
     public function test_five_phase_progressive_disclosure_and_habits(): void
